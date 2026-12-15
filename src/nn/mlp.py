@@ -1,7 +1,7 @@
 import torch.nn as nn
 import torch.nn.functional as F
 
-from nn.activations import Sine
+from .activations import Sine
 
 
 class MLP(nn.Module):

@@ -1,7 +1,7 @@
-from nn.activations import Sine
-from nn.layers import ParallelLinear
-from nn.mlp import MLP
-from nn.resnet import ResNet
-from nn.dgnet import DGNet
+from .dgnet import DGNet
+from .factory import ModelConfig, build_model
+from .layers import ParallelLinear
+from .mlp import MLP
+from .resnet import ResNet
 
-__all__ = ['Sine', 'ParallelLinear', 'MLP', 'ResNet', 'DGNet']
+__all__ = ["DGNet", "MLP", "ModelConfig", "ParallelLinear", "ResNet", "build_model"]
