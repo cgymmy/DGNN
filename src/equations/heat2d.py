@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 import numpy as np
@@ -15,6 +15,8 @@ from .registry import register_equation
 
 @dataclass
 class Heat2DConfig(Poisson2DConfig):
+    # Preserve the historical space-time objective.
+    loss_reduction: str = field(default="mean", kw_only=True)
     time_domain: tuple[float, float] = (0.0, 1.0)
     time_points: int = 11
     initial_weight: float = 1.0
@@ -153,7 +155,7 @@ class Heat2DWeakEquation(Poisson2DWeakEquation):
             dim=(-1, -2),
         )
         weak_residual = volume_residual - boundary_form
-        equation_loss = weak_residual.square().mean()
+        equation_loss = self.reduce_weak_residual(weak_residual)
 
         interface_loss, boundary_loss = self._edge_losses(
             u_edges, flux_edges, x_edges, y_edges

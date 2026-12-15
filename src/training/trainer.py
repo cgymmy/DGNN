@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import warnings
 from dataclasses import asdict
 from pathlib import Path
 from typing import Optional
@@ -173,6 +174,19 @@ class Trainer:
             self.optimizer.load_state_dict(checkpoint["optimizer"])
         self.step = int(checkpoint.get("step", 0))
         self.best = float(checkpoint.get("best", float("inf")))
+        saved = checkpoint.get("equation", {})
+        previous = saved.get("equation_config", {}).get(
+            "loss_reduction", getattr(self.equation, "legacy_loss_reduction", None)
+        )
+        current = getattr(getattr(self.equation, "config", None), "loss_reduction", None)
+        if previous and current and previous != current:
+            # Best values from two differently scaled objectives are incomparable.
+            self.best = float("inf")
+            warnings.warn(
+                f"Checkpoint loss_reduction={previous!r}, resuming with {current!r}. "
+                f"Reset best score. Use --loss-reduction {previous} to keep the previous objective.",
+                stacklevel=2,
+            )
         self.current_phase = checkpoint.get("current_phase")
         self.phase_step = int(checkpoint.get("phase_step", 0))
         self.completed_phases = list(checkpoint.get("completed_phases", []))

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 import numpy as np
@@ -32,6 +32,8 @@ class Poisson2DConfig:
     boundary_weight: float = 1.0
     interface_weight: float = 1.0
     max_element_area: float = 0.01
+    # Reduce the test axis only. The element axis is always averaged.
+    loss_reduction: str = field(default="sum", kw_only=True)
 
 
 class Poisson2DWeakEquation(Equation):
@@ -39,6 +41,8 @@ class Poisson2DWeakEquation(Equation):
 
     name = "poisson2d"
     input_dim = 2
+    # Earlier checkpoints predate the configurable test reduction.
+    legacy_loss_reduction = "mean"
 
     def __init__(
         self,
@@ -52,6 +56,10 @@ class Poisson2DWeakEquation(Equation):
         static_data: bool = False,
     ) -> None:
         super().__init__()
+        if config.loss_reduction not in {"sum", "mean"}:
+            raise ValueError("loss_reduction must be 'sum' or 'mean'")
+        if config.test_degree < 0:
+            raise ValueError("test_degree must be non-negative")
         if config.interface_condition not in {"state", "state_gradient"}:
             raise ValueError(
                 "interface_condition must be 'state' or 'state_gradient'"
@@ -282,6 +290,13 @@ class Poisson2DWeakEquation(Equation):
         )
         return volume_residual - boundary_form
 
+    def reduce_weak_residual(self, residual: torch.Tensor) -> torch.Tensor:
+        """Reduce [test, element, ...] moments without diluting low-order tests."""
+        squared = residual.square()
+        if self.config.loss_reduction == "sum":
+            return squared.sum(dim=0).mean()
+        return squared.mean()
+
     def loss(self, model) -> LossReport:
         coordinates = self.mesh.detach().clone().requires_grad_(True)
         prediction = model(self.model_input(coordinates))[..., 0]
@@ -293,7 +308,7 @@ class Poisson2DWeakEquation(Equation):
         flux = diffusion[..., None] * gradient
 
         weak_residual = self.weak_residual(prediction, flux, reaction, source)
-        equation_loss = torch.mean(weak_residual.square())
+        equation_loss = self.reduce_weak_residual(weak_residual)
 
         u_edges = prediction[:, self.n_volume :].reshape(self.num_modules, 3, self.n_edge)
         flux_edges = flux[:, self.n_volume :].reshape(self.num_modules, 3, self.n_edge, 2)

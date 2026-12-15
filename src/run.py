@@ -42,13 +42,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--loss-reduction",
         choices=("sum", "mean"),
         default=None,
-        help="residual aggregation; sum reproduces the original code",
+        help=("2D: reduce squared test moments within each element, then average "
+              "over elements and any time samples. Poisson2D defaults to sum "
+              "(legacy: mean), Heat2D to mean. 1D defaults to global sum."),
     )
     equation.add_argument(
         "--interface-condition",
         choices=("state", "state_flux", "state_gradient"),
         default=None,
-        help="1+1D interface penalty",
+        help="interface penalty for the selected equation",
     )
     equation.add_argument(
         "--periodic-condition",
@@ -102,6 +104,7 @@ def equation_kwargs(args) -> dict:
             "subdivisions_y": args.subdivisions_y,
             "volume_quadrature_order": args.quadrature_points,
             "test_degree": args.test_degree,
+            "loss_reduction": args.loss_reduction,
         }
     else:
         values = {
